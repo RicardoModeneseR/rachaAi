@@ -4,14 +4,17 @@ DApp para dividir as contas de uma república ou de um grupo de amigos. Cada des
 
 A DApp **só registra valores**. Ela não movimenta ETH: o pagamento acontece por fora (Pix, por exemplo) e o credor confirma na DApp que recebeu.
 
-Projeto final da disciplina INF17402 (Blockchains e Smart Contracts).
+Projeto final da disciplina INF17402 (Blockchains e Smart Contracts) — UFES.
 
-> **Status: Fase 1 concluída.** Os contratos estão implementados e compilando. Próximos passos: testes unitários e deploy na Sepolia.
+> **Status: Fase 3 concluída.** Contratos implantados e verificados na Sepolia, front-end integrado em React + `ethers.js` v6 e testes ponta a ponta realizados.
 
-| | |
+| Item | Link / Valor |
 |---|---|
-| DApp | *em breve* |
-| Fábrica na Sepolia (Etherscan) | *em breve* |
+| **DApp em Produção (Vercel)** | [https://SEU-LINK-AQUI.vercel.app](https://SEU-LINK-AQUI.vercel.app) *(substituir pela URL da Vercel)* |
+| **Fábrica na Sepolia (Etherscan)** | [0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb](https://sepolia.etherscan.io/address/0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb) |
+| **Endereço da Fábrica** | `0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb` |
+| **Bloco de Deploy** | `12215962` |
+| **Rede** | Ethereum Sepolia (`chainId: 11155111`) |
 
 ---
 
@@ -34,7 +37,7 @@ Um contrato principal, `FabricaDeGrupos`, segue o padrão **Contract Factory**: 
      └──────────┘ └──────────┘ └──────────┘
 ```
 
-A interface fala com a fábrica para criar grupos e aceitar convites, e fala direto com cada `Grupo` para registrar despesas e quitações.
+A interface fala com a fábrica para criar grupos e aceitar convites, e fala direto com cada `Grupo` para registrar despesas e quitações. As transações são assinadas pela **MetaMask**, enquanto um provedor RPC dedicado da Sepolia (**Alchemy**) realiza as leituras, consulta o histórico via `queryFilter` e escuta eventos em tempo real.
 
 Os valores são guardados em **centavos de real** (`uint256`), porque o Solidity não tem números decimais. Por exemplo, R$ 12,34 vira `1234`.
 
@@ -89,8 +92,6 @@ Getters públicos: `nome`, `criador`, `fabrica`, `ehMembro(addr)`, `divida(deved
 
 Os campos `indexed` servem para filtrar eventos no front, por exemplo `fabrica.filters.ConviteEnviado(null, meuEndereco)`. Strings e arrays não são `indexed`, porque nesse caso o evento guardaria só o hash, e o front não conseguiria ler o texto.
 
-### Mensagens de erro (modifiers)
-
 ### Mensagens de erro
 
 São estas as mensagens que o front exibe quando uma transação reverte. Elas estão sem acento porque o Solidity só aceita acento em strings marcadas com `unicode"..."`.
@@ -135,11 +136,11 @@ npm install
 |---|---|
 | `npm run compile` | Compila os contratos |
 | `npm run abi` | Compila e copia a ABI para `frontend/src/abi/` |
-| `npm test` | Roda os testes unitários (Fase 1) |
+| `npm test` | Roda os 20 testes unitários |
 | `npm run coverage` | Gera o relatório de cobertura dos testes |
 | `npm run node` | Sobe uma blockchain local em `localhost:8545` (chainId 31337) |
 
-### Variáveis de ambiente (só para o deploy na Sepolia)
+### Variáveis de ambiente dos contratos (só para deploy na Sepolia)
 
 Para compilar e testar localmente, não é preciso nenhuma variável de ambiente. Para o deploy na Sepolia:
 
@@ -155,11 +156,39 @@ cp .env.example .env   # e preencha os valores
 
 > O arquivo `.env` está no `.gitignore` e **nunca** deve ser commitado. Use uma carteira criada só para o projeto, nunca uma com dinheiro de verdade.
 
-### Ferramentas
+### Ferramentas (Contratos)
 
-- **Hardhat 2** com `@nomicfoundation/hardhat-toolbox`, que traz Mocha + Chai, ethers.js v6, cobertura e verificação no Etherscan.
-  - Escolhemos a versão 2 porque comandos como `hardhat coverage`, `loadFixture` e `revertedWith` funcionam nela do jeito que o plano do projeto descreve.
+- **Hardhat 2** com `@nomicfoundation/hardhat-toolbox`, que traz Mocha + Chai, `ethers.js` v6, cobertura e verificação no Etherscan.
 - **Solidity 0.8.28**, com o otimizador ligado (200 runs).
+
+---
+
+## Como rodar o front-end
+
+Requisitos: Node.js 22 ou mais recente, npm e extensão **MetaMask** instalada no navegador com saldo em **Sepolia ETH**.
+
+```bash
+cd frontend
+npm install
+cp .env.example .env   # preencha VITE_RPC_URL com sua URL HTTPS da Sepolia (Alchemy/Infura)
+npm run dev
+```
+
+| Variável | Para quê |
+|---|---|
+| `VITE_RPC_URL` | URL RPC da Sepolia usada pelo provedor de leitura, `queryFilter` e listeners de eventos |
+
+Os parâmetros da rede e do contrato implantado (`CHAIN_ID`, `ENDERECO_FABRICA` e `BLOCO_DEPLOY`) ficam configurados em `frontend/src/config.js`.
+
+---
+
+## Capturas de tela
+
+### Tela Meus Grupos e Convites Pendentes
+![Tela Meus Grupos](docs/prints/printscreen_1.png)
+
+### Tela do Grupo (Saldos, Despesas, Dívidas e Histórico)
+![Tela do Grupo](docs/prints/printscreen_2.png)
 
 ---
 
@@ -172,26 +201,32 @@ rachaAi/
 │   │   ├── FabricaDeGrupos.sol
 │   │   └── Grupo.sol
 │   ├── scripts/
+│   │   ├── deploy.js           ← deploy da fábrica e impressão do bloco
 │   │   └── exportar-abi.js     ← copia a ABI para o front
-│   ├── test/                   ← testes (Fase 1)
+│   ├── test/                   ← 20 testes unitários (Mocha + Chai)
 │   ├── hardhat.config.js
 │   └── .env.example
-├── frontend/
-│   └── src/
-│       └── abi/                ← FabricaDeGrupos.json e Grupo.json (ABI v0)
+├── frontend/                   ← interface React (Vite) + ethers.js v6
+│   ├── src/
+│   │   ├── abi/                ← FabricaDeGrupos.json e Grupo.json
+│   │   ├── components/         ← Cabecalho, ConectarCarteira, NovaDespesa, QuemDeveAQuem, Historico
+│   │   ├── hooks/              ← useCarteira, useFabrica, useGrupo
+│   │   ├── pages/              ← MeusGrupos, Grupo
+│   │   ├── utils/              ← formatadores (centavos ↔ R$, endereços e erros)
+│   │   └── config.js           ← endereço da fábrica, bloco de deploy e chainId
+│   ├── .env.example
+│   └── vercel.json
+├── docs/
+│   └── prints/                 ← capturas de tela da DApp
 ├── .gitignore
 └── README.md
 ```
-
-### Para quem vai criar o front-end
-
-A ABI v0 já está em `frontend/src/abi/`. Quando rodar `npm create vite@latest` dentro de `frontend/`, escolha **"Ignore files and continue"** para não apagar esses arquivos.
 
 ---
 
 ## Fluxo de trabalho
 
-- Um branch por tarefa (ex.: `feat/grupo-despesas`, `feat/tela-grupo`), com Pull Request para a `main`.
+- Um branch por tarefa (ex.: `feat/grupo-despesas`, `feat/integracao-sepolia`), com Pull Request para a `main`.
 - **Ninguém faz merge do próprio código:** todo PR é revisado pela outra pessoa da dupla.
 - Quando mudar uma assinatura de função ou de evento, rode `npm run abi` e inclua a ABI atualizada **no mesmo PR**.
 - Depois do deploy na Sepolia, qualquer mudança nos contratos exige um novo deploy e a atualização do endereço da fábrica e do bloco do deploy no front.
@@ -203,11 +238,7 @@ A ABI v0 já está em `frontend/src/abi/`. Quando rodar `npm create vite@latest`
 | Fase | Período | Status |
 |---|---|---|
 | 0 · Preparação | 16–17/nov | ✅ Estrutura, Hardhat configurado, esqueleto dos contratos e ABI v0 |
-| 1 · Construção | 18–23/nov | ✅ Lógica dos dois contratos implementada |
-| 2 · Deploy e integração | 24–28/nov | 🔄 Testes, cobertura, `deploy.js`, deploy na Sepolia |
-| 3 · Testes ponta a ponta | 29/nov–01/dez | ⏳ |
-| 4 · Entrega | 02/dez | ⏳ |
-
-**Já está pronto:** os dois contratos completos (todas as funções, eventos e modifiers).
-
-**Falta:** testes unitários, `scripts/deploy.js`, deploy na Sepolia e verificação no Etherscan.
+| 1 · Construção | 18–23/nov | ✅ Lógica dos contratos, 20 testes unitários e telas do front-end |
+| 2 · Deploy e integração | 24–28/nov | ✅ Deploy e verificação na Sepolia, integração RPC e publicação na Vercel |
+| 3 · Testes ponta a ponta | 29/nov–01/dez | ✅ Fluxo completo validado com duas carteiras na Sepolia |
+| 4 · Entrega | 02/dez | 🔄 Revisão final e envio do formulário |
