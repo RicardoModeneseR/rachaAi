@@ -9,6 +9,25 @@ import { abreviarEndereco, centavosParaReal, extrairErroRevert } from "../utils/
 const ABI_FABRICA = FabricaArtifact.abi || FabricaArtifact;
 const ABI_GRUPO = GrupoArtifact.abi || GrupoArtifact;
 
+// Consulta eventos em janelas de 10 blocos para respeitar o limite do plano Free da Alchemy
+async function queryFilterPaginado(contrato, evento, provider, maxBlocos = 100) {
+  try {
+    const blocoAtual = await provider.getBlockNumber();
+    const inicioGeral = Math.max(BLOCO_DEPLOY, blocoAtual - maxBlocos + 1);
+    const resultados = [];
+
+    for (let fim = blocoAtual; fim >= inicioGeral; fim -= 10) {
+      const inicio = Math.max(inicioGeral, fim - 9);
+      const logs = await contrato.queryFilter(evento, inicio, fim);
+      resultados.push(...logs);
+    }
+    return resultados;
+  } catch (err) {
+    console.warn(`Aviso ao buscar logs de ${evento}:`, err);
+    return [];
+  }
+}
+
 export function useGrupo(enderecoGrupo, conta, signer) {
   const [nome, setNome] = useState("");
   const [membros, setMembros] = useState([]);
@@ -59,27 +78,25 @@ export function useGrupo(enderecoGrupo, conta, signer) {
       }));
       setDividas(listaDividas);
 
-      // Histórico via queryFilter a partir de BLOCO_DEPLOY
-      const [evDespesas, evQuitacoes] = await Promise.all([
-        grupoLeitura.queryFilter("DespesaAdicionada", BLOCO_DEPLOY),
-        grupoLeitura.queryFilter("DividaQuitada", BLOCO_DEPLOY),
+      // Histórico de despesas direto do storage (sem limite de blocos) + quitações via queryFilter paginado
+      const [despesasContrato, evQuitacoes] = await Promise.all([
+        grupoLeitura.getDespesas(),
+        queryFilterPaginado(grupoLeitura, "DividaQuitada", provider),
       ]);
 
       const itensHistorico = [
-        ...evDespesas.map((ev) => ({
+        ...despesasContrato.map((d) => ({
           tipo: "DESPESA",
-          blockNumber: ev.blockNumber,
-          logIndex: ev.index,
-          txHash: ev.transactionHash,
-          descricao: ev.args.descricao,
-          pagador: ev.args.pagador,
-          valor: ev.args.valor,
-          participantes: ev.args.participantes,
+          ordem: Number(d.data || d.id || 0),
+          txHash: `despesa-${d.id.toString()}`,
+          descricao: d.descricao,
+          pagador: d.pagador,
+          valor: d.valor,
+          participantes: [...d.participantes],
         })),
         ...evQuitacoes.map((ev) => ({
           tipo: "QUITACAO",
-          blockNumber: ev.blockNumber,
-          logIndex: ev.index,
+          ordem: ev.blockNumber * 1000 + ev.index,
           txHash: ev.transactionHash,
           devedor: ev.args.devedor,
           credor: ev.args.credor,
@@ -88,18 +105,17 @@ export function useGrupo(enderecoGrupo, conta, signer) {
       ];
 
       // Mais recentes primeiro
-      itensHistorico.sort((a, b) => {
-        if (b.blockNumber !== a.blockNumber) return b.blockNumber - a.blockNumber;
-        return b.logIndex - a.logIndex;
-      });
+      itensHistorico.sort((a, b) => b.ordem - a.ordem);
       setHistorico(itensHistorico);
     } catch (err) {
       console.error("Erro ao carregar grupo:", err);
-      toast.error("Não foi possível carregar os dados do grupo.");
+      toast.error("Não foi possível carregar os dados do grupo.", {
+        id: "erro-carregar-grupo",
+      });
     } finally {
       setCarregando(false);
     }
-  }, [grupoLeitura]);
+  }, [grupoLeitura, provider]);
 
   useEffect(() => {
     carregarDados();
@@ -108,25 +124,33 @@ export function useGrupo(enderecoGrupo, conta, signer) {
   // Listeners ao vivo do Grupo + cleanup obrigatório
   useEffect(() => {
     if (!grupoLeitura) return;
+    let ativo = true;
 
-    const onDespesaAdicionada = async (_id, pagador, valor, descricao) => {
+    const onDespesaAdicionada = async (id, pagador, valor, descricao) => {
+      if (!ativo) return;
       toast(
         `${abreviarEndereco(pagador)} adicionou "${descricao} - ${centavosParaReal(valor)}"`,
-        { icon: "💸" }
+        { icon: "💸", id: `despesa-${id.toString()}` }
       );
       await carregarDados();
     };
 
-    const onDividaQuitada = async (devedor, credor, valor) => {
+    const onDividaQuitada = async (devedor, credor, valor, event) => {
+      if (!ativo) return;
+      const hash = event?.log?.transactionHash || `${devedor}-${credor}-${valor}`;
       toast(
         `${abreviarEndereco(credor)} confirmou recebimento de ${centavosParaReal(valor)} de ${abreviarEndereco(devedor)}`,
-        { icon: "✅" }
+        { icon: "✅", id: `quitacao-${hash}` }
       );
       await carregarDados();
     };
 
     const onMembroAdicionado = async (novoMembro) => {
-      toast(`${abreviarEndereco(novoMembro)} entrou no grupo!`, { icon: "👋" });
+      if (!ativo) return;
+      toast(`${abreviarEndereco(novoMembro)} entrou no grupo!`, {
+        icon: "👋",
+        id: `membro-${novoMembro}`,
+      });
       await carregarDados();
     };
 
@@ -135,6 +159,7 @@ export function useGrupo(enderecoGrupo, conta, signer) {
     grupoLeitura.on("MembroAdicionado", onMembroAdicionado);
 
     return () => {
+      ativo = false;
       grupoLeitura.removeAllListeners();
     };
   }, [grupoLeitura, carregarDados]);
