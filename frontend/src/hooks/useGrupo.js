@@ -18,7 +18,7 @@ export function useGrupo(enderecoGrupo, conta, signer) {
 
   const provider = useMemo(() => {
     const p = new ethers.JsonRpcProvider(RPC_URL);
-    p.pollingInterval = 2000;
+    p.pollingInterval = 5000;
     return p;
   }, []);
 
@@ -50,17 +50,13 @@ export function useGrupo(enderecoGrupo, conta, signer) {
       );
       setMembros(membrosComSaldo);
 
-      // Matriz de dívidas entre todos os pares (devedor -> credor)
-      const listaDividas = [];
-      for (const devedor of listaMembros) {
-        for (const credor of listaMembros) {
-          if (devedor.toLowerCase() === credor.toLowerCase()) continue;
-          const valor = await grupoLeitura.divida(devedor, credor);
-          if (valor > 0n) {
-            listaDividas.push({ devedor, credor, valor });
-          }
-        }
-      }
+      // Busca todas as dívidas ativas em uma única chamada RPC
+      const [devedores, credores, valores] = await grupoLeitura.getDividas();
+      const listaDividas = devedores.map((devedor, k) => ({
+        devedor,
+        credor: credores[k],
+        valor: valores[k],
+      }));
       setDividas(listaDividas);
 
       // Histórico via queryFilter a partir de BLOCO_DEPLOY

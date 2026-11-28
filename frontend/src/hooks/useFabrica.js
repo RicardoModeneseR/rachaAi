@@ -16,7 +16,7 @@ export function useFabrica(conta, signer) {
 
   const provider = useMemo(() => {
     const p = new ethers.JsonRpcProvider(RPC_URL);
-    p.pollingInterval = 2000;
+    p.pollingInterval = 5000;
     return p;
   }, []);
 
