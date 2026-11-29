@@ -3,7 +3,7 @@ import { ethers } from "ethers";
 import toast from "react-hot-toast";
 import FabricaArtifact from "../abi/FabricaDeGrupos.json";
 import GrupoArtifact from "../abi/Grupo.json";
-import { ENDERECO_FABRICA, BLOCO_DEPLOY, RPC_URL } from "../config";
+import { ENDERECO_FABRICA, RPC_URL } from "../config";
 import { extrairErroRevert } from "../utils/formatadores";
 
 const ABI_FABRICA = FabricaArtifact.abi || FabricaArtifact;
@@ -16,7 +16,7 @@ export function useFabrica(conta, signer) {
 
   const provider = useMemo(() => {
     const p = new ethers.JsonRpcProvider(RPC_URL);
-    p.pollingInterval = 2000;
+    p.pollingInterval = 5000;
     return p;
   }, []);
 
@@ -47,24 +47,10 @@ export function useFabrica(conta, signer) {
       );
       setGrupos(listaGrupos);
 
-      // 2. Busca ConviteEnviado desde BLOCO_DEPLOY e valida convitePendente
-      const eventos = await fabricaLeitura.queryFilter(
-        "ConviteEnviado",
-        BLOCO_DEPLOY
-      );
-      const gruposCandidatos = [
-        ...new Set(
-          eventos
-            .filter(
-              (ev) =>
-                ev.args?.convidado?.toLowerCase() === conta.toLowerCase()
-            )
-            .map((ev) => ev.args.grupo)
-        ),
-      ];
-
+      // 2. Verifica convites pendentes entre todos os grupos criados na fábrica (sem limite de blocos RPC)
+      const todosGrupos = await fabricaLeitura.getTodosGrupos();
       const pendentes = [];
-      for (const addrGrupo of gruposCandidatos) {
+      for (const addrGrupo of todosGrupos) {
         const aindaPendente = await fabricaLeitura.convitePendente(
           addrGrupo,
           conta
@@ -94,17 +80,25 @@ export function useFabrica(conta, signer) {
   // Listeners ao vivo na tela Meus Grupos + cleanup ao sair
   useEffect(() => {
     if (!conta) return;
+    let ativo = true;
 
     const onConviteEnviado = async (grupoAddr, convidado) => {
+      if (!ativo) return;
       if (convidado.toLowerCase() === conta.toLowerCase()) {
-        toast("Você recebeu um novo convite de grupo!", { icon: "📩" });
+        toast("Você recebeu um novo convite de grupo!", {
+          icon: "📩",
+          id: `convite-${grupoAddr}-${convidado}`,
+        });
         await carregarDados();
       }
     };
 
-    const onGrupoCriado = async (_grupo, criador, nome) => {
+    const onGrupoCriado = async (grupoAddr, criador, nome) => {
+      if (!ativo) return;
       if (criador.toLowerCase() === conta.toLowerCase()) {
-        toast.success(`Grupo "${nome}" criado!`);
+        toast.success(`Grupo "${nome}" criado!`, {
+          id: `grupo-criado-${grupoAddr}`,
+        });
         await carregarDados();
       }
     };
@@ -113,6 +107,7 @@ export function useFabrica(conta, signer) {
     fabricaLeitura.on("GrupoCriado", onGrupoCriado);
 
     return () => {
+      ativo = false;
       fabricaLeitura.removeAllListeners();
     };
   }, [conta, fabricaLeitura, carregarDados]);
