@@ -6,7 +6,7 @@ A DApp **só registra valores**. Ela não movimenta ETH: o pagamento acontece po
 
 Projeto final da disciplina INF17402 (Blockchains e Smart Contracts) — UFES.
 
-> **Status: Fase 3 concluída.** Contratos implantados e verificados na Sepolia, front-end integrado em React + `ethers.js` v6 e testes ponta a ponta realizados.
+> **Status: Fase 3 em andamento.** Contratos implantados e verificados na Sepolia, front-end integrado em React + `ethers.js` v6. Testes ponta a ponta com duas carteiras em andamento.
 
 | Item | Link / Valor |
 |---|---|
@@ -90,7 +90,7 @@ Getters públicos: `nome`, `criador`, `fabrica`, `ehMembro(addr)`, `divida(deved
 | Grupo | `DespesaAdicionada(uint256 indexed id, address indexed pagador, uint256 valor, string descricao, address[] participantes)` |
 | Grupo | `DividaQuitada(address indexed devedor, address indexed credor, uint256 valor)` |
 
-Os campos `indexed` servem para filtrar eventos no front, por exemplo `fabrica.filters.ConviteEnviado(null, meuEndereco)`. Strings e arrays não são `indexed`, porque nesse caso o evento guardaria só o hash, e o front não conseguiria ler o texto.
+Os campos `indexed` permitem filtrar eventos por valor: por exemplo, `fabrica.filters.ConviteEnviado(null, meuEndereco)` busca só os convites enviados para um endereço. Strings e arrays não são `indexed`, porque nesse caso o evento guardaria só o hash, e o front não conseguiria ler o texto.
 
 ### Mensagens de erro
 
@@ -121,6 +121,11 @@ São estas as mensagens que o front exibe quando uma transação reverte. Elas e
 4. **Participantes:** a lista não pode ser vazia, todos precisam ser membros e ninguém pode aparecer duas vezes.
 5. **Quitação:** é confirmada pelo **credor** (quem recebeu o Pix), e nunca acima do valor devido.
 
+### Limitações conhecidas
+
+- **Histórico de quitações:** o plano gratuito da Alchemy limita o intervalo de blocos de cada consulta de eventos (`eth_getLogs`). Por isso o front busca as quitações (`DividaQuitada`) só nos últimos ~100 blocos (cerca de 20 minutos na Sepolia). As despesas não têm esse limite, porque vêm do storage (`getDespesas()`). **Saldos e dívidas estão sempre corretos**, porque são lidos do storage (`saldoDe`, `getDividas`).
+- **Sem compensação de dívidas:** se A deve a B e B deve a A, as duas dívidas ficam registradas separadamente (a compensação era um extra opcional do plano).
+
 ---
 
 ## Como rodar os contratos
@@ -136,7 +141,7 @@ npm install
 |---|---|
 | `npm run compile` | Compila os contratos |
 | `npm run abi` | Compila e copia a ABI para `frontend/src/abi/` |
-| `npm test` | Roda os 20 testes unitários |
+| `npm test` | Roda os 28 testes unitários |
 | `npm run coverage` | Gera o relatório de cobertura dos testes |
 | `npm run node` | Sobe uma blockchain local em `localhost:8545` (chainId 31337) |
 
@@ -203,7 +208,7 @@ rachaAi/
 │   ├── scripts/
 │   │   ├── deploy.js           ← deploy da fábrica e impressão do bloco
 │   │   └── exportar-abi.js     ← copia a ABI para o front
-│   ├── test/                   ← 20 testes unitários (Mocha + Chai)
+│   ├── test/                   ← 28 testes unitários (Mocha + Chai)
 │   ├── hardhat.config.js
 │   └── .env.example
 ├── frontend/                   ← interface React (Vite) + ethers.js v6
@@ -238,7 +243,7 @@ rachaAi/
 | Fase | Período | Status |
 |---|---|---|
 | 0 · Preparação | 16–17/nov | ✅ Estrutura, Hardhat configurado, esqueleto dos contratos e ABI v0 |
-| 1 · Construção | 18–23/nov | ✅ Lógica dos contratos, 20 testes unitários e telas do front-end |
+| 1 · Construção | 18–23/nov | ✅ Lógica dos contratos, 28 testes unitários e telas do front-end |
 | 2 · Deploy e integração | 24–28/nov | ✅ Deploy e verificação na Sepolia, integração RPC e publicação na Vercel |
-| 3 · Testes ponta a ponta | 29/nov–01/dez | ✅ Fluxo completo validado com duas carteiras na Sepolia |
+| 3 · Testes ponta a ponta | 29/nov–01/dez | 🔄 Fluxo completo com duas carteiras na Sepolia |
 | 4 · Entrega | 02/dez | 🔄 Revisão final e envio do formulário |
