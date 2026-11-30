@@ -6,15 +6,44 @@ A DApp **só registra valores**. Ela não movimenta ETH: o pagamento acontece po
 
 Projeto final da disciplina INF17402 (Blockchains e Smart Contracts) — UFES.
 
+| Autor | Papel |
+|---|---|
+| Ricardo Modenese | Contratos em Solidity, testes unitários, deploy e verificação na Sepolia |
+| Kaio Lima | Front-end em React, integração com a MetaMask e o RPC, eventos ao vivo e hospedagem na Vercel |
+
 > **Status: Fase 3 em andamento.** Contratos implantados e verificados na Sepolia, front-end integrado em React + `ethers.js` v6. Testes ponta a ponta com duas carteiras em andamento.
 
 | Item | Link / Valor |
 |---|---|
 | **DApp em Produção (Vercel)** | [https://racha-ai-gamma.vercel.app](https://racha-ai-gamma.vercel.app) |
-| **Fábrica na Sepolia (Etherscan)** | [0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb](https://sepolia.etherscan.io/address/0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb) |
+| **Fábrica na Sepolia (Etherscan, código verificado)** | [0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb](https://sepolia.etherscan.io/address/0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb#code) |
 | **Endereço da Fábrica** | `0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb` |
 | **Bloco de Deploy** | `12215962` |
 | **Rede** | Ethereum Sepolia (`chainId: 11155111`) |
+
+---
+
+## Requisitos da disciplina
+
+| Requisito | Onde está |
+|---|---|
+| 1. DApp acessível por http, contratos na Sepolia e código no GitHub | [racha-ai-gamma.vercel.app](https://racha-ai-gamma.vercel.app), fábrica verificada no Etherscan (links acima) e este repositório |
+| 2. Modifiers | `nomeValido`, `grupoExiste`, `somenteMembroDoGrupo` e `temConvite` (Fábrica); `onlyFactory`, `naoEhMembro`, `cabeMaisUm`, `somenteMembro` e `valorPositivo` (Grupo) |
+| 3. Eventos capturados pela interface | 5 eventos ([lista](#eventos)). O front mostra um toast e atualiza saldos e histórico (`frontend/src/hooks/useFabrica.js` e `useGrupo.js`) |
+| 4. Contract Factory | `criarGrupo` executa `new Grupo(...)`, e a fábrica chama `adicionarMembro`, `saldoDe` e `ehMembro` do contrato filho ([detalhes](#onde-a-fábrica-chama-o-contrato-filho)) |
+| 5. Testes unitários | 28 testes em Mocha + Chai, com 100% das linhas cobertas ([detalhes](#testes)) |
+
+---
+
+## Como usar a DApp
+
+1. Instale a extensão **MetaMask** no navegador e crie uma carteira (de preferência uma só para testes).
+2. Pegue um pouco de **Sepolia ETH** grátis num faucet (por exemplo, o da Alchemy ou o do Google Cloud). Ele paga o gas das transações.
+3. Abra [racha-ai-gamma.vercel.app](https://racha-ai-gamma.vercel.app) e clique em **Conectar**. Se a MetaMask estiver em outra rede, a DApp pede a troca para a Sepolia.
+4. Em **Meus grupos**, crie um grupo (por exemplo, "Rep Centro").
+5. Abra o grupo e **convide** o endereço de outra carteira. Ela vê o convite em **Convites pendentes** e aceita.
+6. Registre uma **despesa**: descrição, valor em R$ e quem participa. Os outros membros recebem um aviso na hora.
+7. Em **Quem deve a quem**, o credor clica em **Confirmar que recebi** depois de receber o Pix, e a dívida é descontada.
 
 ---
 
@@ -115,7 +144,7 @@ São estas as mensagens que o front exibe quando uma transação reverte. Elas e
 
 ### Regras de negócio
 
-1. **Divisão:** `parte = valor / n`. O resto (`valor % n`) fica com o pagador. Por exemplo, R$ 100,00 entre 3 pessoas gera uma dívida de 33,33 para cada um dos outros dois.
+1. **Divisão:** `parte = valor / n`. O resto (`valor % n`) fica com o pagador. Por exemplo, numa despesa de R$ 100,00 entre 3 pessoas (incluindo o pagador), cada um dos outros dois deve R$ 33,33, e o R$ 0,01 que sobra fica com o pagador.
 2. **Pagador fora da lista:** se o pagador não estiver entre os participantes, cada participante deve a parte inteira a ele.
 3. **Soma zero:** a soma de `saldoDe` de todos os membros é sempre zero.
 4. **Participantes:** a lista não pode ser vazia, todos precisam ser membros e ninguém pode aparecer duas vezes.
@@ -124,7 +153,7 @@ São estas as mensagens que o front exibe quando uma transação reverte. Elas e
 ### Limitações conhecidas
 
 - **Histórico de quitações:** o plano gratuito da Alchemy limita o intervalo de blocos de cada consulta de eventos (`eth_getLogs`). Por isso o front busca as quitações (`DividaQuitada`) só nos últimos ~100 blocos (cerca de 20 minutos na Sepolia). As despesas não têm esse limite, porque vêm do storage (`getDespesas()`). **Saldos e dívidas estão sempre corretos**, porque são lidos do storage (`saldoDe`, `getDividas`).
-- **Sem compensação de dívidas:** se A deve a B e B deve a A, as duas dívidas ficam registradas separadamente (a compensação era um extra opcional do plano).
+- **Compensação de dívidas só na interface:** o contrato guarda as dívidas nos dois sentidos (se A deve R$ 100,00 a B e B deve R$ 30,00 a A, ficam as duas). O front mostra só a diferença ("A deve R$ 70,00 para B"), e o credor confirma esse valor líquido. Os saldos não mudam, porque o `saldoDe` já é líquido. A compensação dentro do contrato fica como próximo passo.
 
 ---
 
@@ -161,10 +190,50 @@ cp .env.example .env   # e preencha os valores
 
 > O arquivo `.env` está no `.gitignore` e **nunca** deve ser commitado. Use uma carteira criada só para o projeto, nunca uma com dinheiro de verdade.
 
+### Deploy na Sepolia
+
+```bash
+npx hardhat run scripts/deploy.js --network sepolia
+npx hardhat verify --network sepolia <ENDERECO_DA_FABRICA>
+```
+
+O script espera 5 confirmações e imprime `ENDERECO_FABRICA`, `BLOCO_DEPLOY` e `CHAIN_ID`, que devem ser copiados para `frontend/src/config.js`. No fim, ele mostra também o link do Etherscan e o comando de verificação já preenchido.
+
 ### Ferramentas (Contratos)
 
 - **Hardhat 2** com `@nomicfoundation/hardhat-toolbox`, que traz Mocha + Chai, `ethers.js` v6, cobertura e verificação no Etherscan.
 - **Solidity 0.8.28**, com o otimizador ligado (200 runs).
+
+---
+
+## Testes
+
+```bash
+cd contracts
+npm test            # 28 testes
+npm run coverage    # relatório de cobertura (abre em coverage/index.html)
+```
+
+| Arquivo | Testes | Como testa |
+|---|---|---|
+| `test/FabricaDeGrupos.test.js` | 12 | Integração real: a fábrica cria grupos de verdade, e os testes conferem o estado nos dois contratos |
+| `test/Grupo.test.js` | 16 | O `Grupo` isolado, com uma conta comum fazendo o papel da fábrica, para testar as regras de divisão, quitação e `getDividas` sem depender dela |
+
+Nos testes da fábrica, os títulos marcados com **(M)** testam um modifier, e os marcados com **(E)** testam um evento (requisitos 2 e 3). Destaques:
+
+- **Teste 7 da fábrica** (`aceitar torna o convidado membro no Grupo`): a transação vai para a fábrica, mas o evento `MembroAdicionado` sai do Grupo. Isso prova que a fábrica chamou o contrato filho (requisito 4).
+- **Soma zero:** depois de várias despesas e quitações, a soma de `saldoDe` de todos os membros continua zero.
+- **Segurança:** o devedor não consegue apagar a própria dívida, um participante não pode ser cobrado duas vezes na mesma despesa, e ninguém chama `adicionarMembro` sem passar pela fábrica.
+
+Ferramentas: `loadFixture` (cada teste começa de um estado limpo), `revertedWith` (confere a mensagem do `require`) e `emit(...).withArgs(...)` (confere o evento e os argumentos).
+
+| Contrato | Linhas | Funções | Branches |
+|---|---|---|---|
+| `FabricaDeGrupos.sol` | 100% | 100% | 100% |
+| `Grupo.sol` | 100% | 100% | 94,74% |
+| **Total** | **100%** | **100%** | **96,55%** |
+
+**Vídeo dos testes:** *(link a adicionar)*
 
 ---
 
@@ -184,6 +253,16 @@ npm run dev
 | `VITE_RPC_URL` | URL RPC da Sepolia usada pelo provedor de leitura, `queryFilter` e listeners de eventos |
 
 Os parâmetros da rede e do contrato implantado (`CHAIN_ID`, `ENDERECO_FABRICA` e `BLOCO_DEPLOY`) ficam configurados em `frontend/src/config.js`.
+
+### Rodar tudo localmente (sem a Sepolia)
+
+1. Terminal 1: `cd contracts && npm run node`. Sobe uma blockchain local e imprime 20 contas de teste com as chaves privadas.
+2. Terminal 2: `cd contracts && npx hardhat run scripts/deploy.js --network localhost`.
+3. Em `frontend/src/config.js`, troque `CHAIN_ID` para `31337`, `ENDERECO_FABRICA` para o endereço impresso e `BLOCO_DEPLOY` para `0`.
+4. Em `frontend/.env`, use `VITE_RPC_URL=http://127.0.0.1:8545` e rode `npm run dev`.
+5. Na MetaMask, importe duas das contas de teste pelas chaves privadas e adicione a rede local (`http://127.0.0.1:8545`, chainId 31337).
+
+> Não commite o `config.js` com os valores locais: a versão publicada aponta para a Sepolia.
 
 ---
 
