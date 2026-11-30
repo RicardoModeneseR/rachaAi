@@ -13,7 +13,12 @@ export function centavosParaReal(valor) {
 
 export function realParaCentavos(texto) {
   if (!texto) return 0n;
-  const limpo = String(texto).trim().replace(/\./g, "").replace(",", ".");
+  // Com vírgula (formato BR: "1.234,56"), o ponto é separador de milhar.
+  // Sem vírgula ("12.50"), o ponto é o separador decimal.
+  let limpo = String(texto).trim();
+  if (limpo.includes(",")) {
+    limpo = limpo.replace(/\./g, "").replace(",", ".");
+  }
   const numero = Number(limpo);
   if (Number.isNaN(numero) || numero <= 0) return 0n;
   return BigInt(Math.round(numero * 100));

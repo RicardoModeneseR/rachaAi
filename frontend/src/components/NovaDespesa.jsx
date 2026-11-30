@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import toast from "react-hot-toast";
 import { abreviarEndereco, realParaCentavos } from "../utils/formatadores";
 
@@ -8,10 +8,15 @@ export function NovaDespesa({ membros, contaAtual, onAdicionar }) {
   const [selecionados, setSelecionados] = useState([]);
   const [enviando, setEnviando] = useState(false);
 
-  // Todos marcados por padrão sempre que a lista de membros atualiza
-  useEffect(() => {
+  // Todos marcados por padrão, mas só reinicia quando ENTRA alguém no grupo.
+  // A lista "membros" é recriada a cada evento (saldos novos); comparar os
+  // endereços evita desmarcar o que o usuário escolheu no meio do formulário.
+  const chaveMembros = membros.map((m) => m.endereco).join(",");
+  const [chaveAnterior, setChaveAnterior] = useState("");
+  if (chaveMembros !== chaveAnterior) {
+    setChaveAnterior(chaveMembros);
     setSelecionados(membros.map((m) => m.endereco));
-  }, [membros]);
+  }
 
   const alternarParticipante = (addr) => {
     setSelecionados((prev) =>

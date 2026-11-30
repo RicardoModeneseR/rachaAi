@@ -84,24 +84,30 @@ export function useGrupo(enderecoGrupo, conta, signer) {
         queryFilterPaginado(grupoLeitura, "DividaQuitada", provider),
       ]);
 
+      // "ordem" usa a mesma unidade nos dois tipos: horário do bloco, em segundos.
+      // (d.data é o block.timestamp gravado pelo contrato; para a quitação, buscamos o bloco do evento.)
+      const quitacoesComHorario = await Promise.all(
+        evQuitacoes.map(async (ev) => ({
+          tipo: "QUITACAO",
+          ordem: Number((await ev.getBlock()).timestamp),
+          txHash: ev.transactionHash,
+          devedor: ev.args.devedor,
+          credor: ev.args.credor,
+          valor: ev.args.valor,
+        }))
+      );
+
       const itensHistorico = [
         ...despesasContrato.map((d) => ({
           tipo: "DESPESA",
-          ordem: Number(d.data || d.id || 0),
+          ordem: Number(d.data),
           txHash: `despesa-${d.id.toString()}`,
           descricao: d.descricao,
           pagador: d.pagador,
           valor: d.valor,
           participantes: [...d.participantes],
         })),
-        ...evQuitacoes.map((ev) => ({
-          tipo: "QUITACAO",
-          ordem: ev.blockNumber * 1000 + ev.index,
-          txHash: ev.transactionHash,
-          devedor: ev.args.devedor,
-          credor: ev.args.credor,
-          valor: ev.args.valor,
-        })),
+        ...quitacoesComHorario,
       ];
 
       // Mais recentes primeiro
