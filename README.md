@@ -153,7 +153,7 @@ São estas as mensagens que o front exibe quando uma transação reverte. Elas e
 ### Limitações conhecidas
 
 - **Histórico de quitações:** o plano gratuito da Alchemy limita o intervalo de blocos de cada consulta de eventos (`eth_getLogs`). Por isso o front busca as quitações (`DividaQuitada`) só nos últimos ~100 blocos (cerca de 20 minutos na Sepolia). As despesas não têm esse limite, porque vêm do storage (`getDespesas()`). **Saldos e dívidas estão sempre corretos**, porque são lidos do storage (`saldoDe`, `getDividas`).
-- **Sem compensação de dívidas:** se A deve a B e B deve a A, as duas dívidas ficam registradas separadamente (a compensação era um extra opcional do plano).
+- **Compensação de dívidas só na interface:** o contrato guarda as dívidas nos dois sentidos (se A deve R$ 100,00 a B e B deve R$ 30,00 a A, ficam as duas). O front mostra só a diferença ("A deve R$ 70,00 para B"), e o credor confirma esse valor líquido. Os saldos não mudam, porque o `saldoDe` já é líquido. A compensação dentro do contrato fica como próximo passo.
 
 ---
 

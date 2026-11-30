@@ -28,6 +28,33 @@ async function queryFilterPaginado(contrato, evento, provider, maxBlocos = 100) 
   }
 }
 
+// Compensa dívidas nos dois sentidos: se A deve 1.016,56 a B e B deve 50,00 a A,
+// mostra só "A deve 966,56 a B". O contrato continua guardando as duas,
+// e o saldoDe já é líquido, então os saldos não mudam.
+function compensarDividas(lista) {
+  const resultado = [];
+  const vistos = new Set();
+
+  for (const d of lista) {
+    if (vistos.has(`${d.devedor}|${d.credor}`)) continue;
+
+    const inversa = lista.find(
+      (x) => x.devedor === d.credor && x.credor === d.devedor
+    );
+    const contra = inversa ? inversa.valor : 0n;
+    vistos.add(`${d.devedor}|${d.credor}`);
+    vistos.add(`${d.credor}|${d.devedor}`);
+
+    if (d.valor > contra) {
+      resultado.push({ devedor: d.devedor, credor: d.credor, valor: d.valor - contra });
+    } else if (contra > d.valor) {
+      resultado.push({ devedor: d.credor, credor: d.devedor, valor: contra - d.valor });
+    }
+    // valores iguais se anulam e não aparecem
+  }
+  return resultado;
+}
+
 export function useGrupo(enderecoGrupo, conta, signer) {
   const [nome, setNome] = useState("");
   const [membros, setMembros] = useState([]);
@@ -76,7 +103,7 @@ export function useGrupo(enderecoGrupo, conta, signer) {
         credor: credores[k],
         valor: valores[k],
       }));
-      setDividas(listaDividas);
+      setDividas(compensarDividas(listaDividas));
 
       // Histórico de despesas direto do storage (sem limite de blocos) + quitações via queryFilter paginado
       const [despesasContrato, evQuitacoes] = await Promise.all([
