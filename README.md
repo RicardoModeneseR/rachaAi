@@ -10,7 +10,7 @@ Projeto final da disciplina INF17402 (Blockchains e Smart Contracts) — UFES.
 
 | Item | Link / Valor |
 |---|---|
-| **DApp em Produção (Vercel)** | [https://SEU-LINK-AQUI.vercel.app](https://SEU-LINK-AQUI.vercel.app) *(substituir pela URL da Vercel)* |
+| **DApp em Produção (Vercel)** | [https://racha-ai-gamma.vercel.app](https://racha-ai-gamma.vercel.app) |
 | **Fábrica na Sepolia (Etherscan)** | [0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb](https://sepolia.etherscan.io/address/0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb) |
 | **Endereço da Fábrica** | `0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb` |
 | **Bloco de Deploy** | `12215962` |
