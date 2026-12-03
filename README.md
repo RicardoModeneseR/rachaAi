@@ -11,11 +11,9 @@ Projeto final da disciplina INF17402 (Blockchains e Smart Contracts) — UFES.
 | Ricardo Modenese | Contratos em Solidity, testes unitários, deploy e verificação na Sepolia |
 | Kaio Lima | Front-end em React, integração com a MetaMask e o RPC, eventos ao vivo e hospedagem na Vercel |
 
-> **Status: Fase 3 em andamento.** Contratos implantados e verificados na Sepolia, front-end integrado em React + `ethers.js` v6. Testes ponta a ponta com duas carteiras em andamento.
-
 | Item | Link / Valor |
 |---|---|
-| **DApp em Produção (Vercel)** | [https://racha-ai-gamma.vercel.app](https://racha-ai-gamma.vercel.app) |
+| **DApp (Vercel)** | [https://racha-ai-gamma.vercel.app](https://racha-ai-gamma.vercel.app) |
 | **Fábrica na Sepolia (Etherscan, código verificado)** | [0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb](https://sepolia.etherscan.io/address/0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb#code) |
 | **Endereço da Fábrica** | `0xdD672f5a03D4AF91F4e0B1d85829bc2B2dC769bb` |
 | **Bloco de Deploy** | `12215962` |
@@ -28,7 +26,7 @@ Projeto final da disciplina INF17402 (Blockchains e Smart Contracts) — UFES.
 | Requisito | Onde está |
 |---|---|
 | 1. DApp acessível por http, contratos na Sepolia e código no GitHub | [racha-ai-gamma.vercel.app](https://racha-ai-gamma.vercel.app), fábrica verificada no Etherscan (links acima) e este repositório |
-| 2. Modifiers | `nomeValido`, `grupoExiste`, `somenteMembroDoGrupo` e `temConvite` (Fábrica); `onlyFactory`, `naoEhMembro`, `cabeMaisUm`, `somenteMembro` e `valorPositivo` (Grupo) |
+| 2. Modifiers | Fábrica: `nomeValido`, `grupoExiste`, `somenteMembroDoGrupo` e `temConvite`; Grupo: `onlyFactory`, `naoEhMembro`, `cabeMaisUm`, `somenteMembro` e `valorPositivo` |
 | 3. Eventos capturados pela interface | 5 eventos ([lista](#eventos)). O front mostra um toast e atualiza saldos e histórico (`frontend/src/hooks/useFabrica.js` e `useGrupo.js`) |
 | 4. Contract Factory | `criarGrupo` executa `new Grupo(...)`, e a fábrica chama `adicionarMembro`, `saldoDe` e `ehMembro` do contrato filho ([detalhes](#onde-a-fábrica-chama-o-contrato-filho)) |
 | 5. Testes unitários | 28 testes em Mocha + Chai, com 100% das linhas cobertas ([detalhes](#testes)) |
@@ -188,8 +186,6 @@ cp .env.example .env   # e preencha os valores
 | `PRIVATE_KEY` | Chave privada da carteira **exclusiva do projeto** |
 | `ETHERSCAN_API_KEY` | Verificação do contrato com `npx hardhat verify` |
 
-> O arquivo `.env` está no `.gitignore` e **nunca** deve ser commitado. Use uma carteira criada só para o projeto, nunca uma com dinheiro de verdade.
-
 ### Deploy na Sepolia
 
 ```bash
@@ -227,13 +223,7 @@ Nos testes da fábrica, os títulos marcados com **(M)** testam um modifier, e o
 
 Ferramentas: `loadFixture` (cada teste começa de um estado limpo), `revertedWith` (confere a mensagem do `require`) e `emit(...).withArgs(...)` (confere o evento e os argumentos).
 
-| Contrato | Linhas | Funções | Branches |
-|---|---|---|---|
-| `FabricaDeGrupos.sol` | 100% | 100% | 100% |
-| `Grupo.sol` | 100% | 100% | 94,74% |
-| **Total** | **100%** | **100%** | **96,55%** |
-
-**Vídeo dos testes:** *(link a adicionar)*
+**Vídeo dos testes:** https://youtu.be/dSk1Iomr5ZQ
 
 ---
 
@@ -261,8 +251,6 @@ Os parâmetros da rede e do contrato implantado (`CHAIN_ID`, `ENDERECO_FABRICA` 
 3. Em `frontend/src/config.js`, troque `CHAIN_ID` para `31337`, `ENDERECO_FABRICA` para o endereço impresso e `BLOCO_DEPLOY` para `0`.
 4. Em `frontend/.env`, use `VITE_RPC_URL=http://127.0.0.1:8545` e rode `npm run dev`.
 5. Na MetaMask, importe duas das contas de teste pelas chaves privadas e adicione a rede local (`http://127.0.0.1:8545`, chainId 31337).
-
-> Não commite o `config.js` com os valores locais: a versão publicada aponta para a Sepolia.
 
 ---
 
@@ -305,24 +293,3 @@ rachaAi/
 ├── .gitignore
 └── README.md
 ```
-
----
-
-## Fluxo de trabalho
-
-- Um branch por tarefa (ex.: `feat/grupo-despesas`, `feat/integracao-sepolia`), com Pull Request para a `main`.
-- **Ninguém faz merge do próprio código:** todo PR é revisado pela outra pessoa da dupla.
-- Quando mudar uma assinatura de função ou de evento, rode `npm run abi` e inclua a ABI atualizada **no mesmo PR**.
-- Depois do deploy na Sepolia, qualquer mudança nos contratos exige um novo deploy e a atualização do endereço da fábrica e do bloco do deploy no front.
-
----
-
-## Andamento
-
-| Fase | Período | Status |
-|---|---|---|
-| 0 · Preparação | 16–17/nov | ✅ Estrutura, Hardhat configurado, esqueleto dos contratos e ABI v0 |
-| 1 · Construção | 18–23/nov | ✅ Lógica dos contratos, 28 testes unitários e telas do front-end |
-| 2 · Deploy e integração | 24–28/nov | ✅ Deploy e verificação na Sepolia, integração RPC e publicação na Vercel |
-| 3 · Testes ponta a ponta | 29/nov–01/dez | 🔄 Fluxo completo com duas carteiras na Sepolia |
-| 4 · Entrega | 02/dez | 🔄 Revisão final e envio do formulário |
